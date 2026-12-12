@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory Palace — walk to remember</title>
+<meta name="description" content="In-browser simulation of the Memory Palace spatial memory protocol: rooms, BFS walks, decay and rehearsal.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="loading" class="loading" role="status" aria-live="polite">
+  <div class="loading-card">
+    <div class="loading-mark" aria-hidden="true"></div>
+    <p class="loading-title">Opening the palace…</p>
+    <p class="loading-sub">Placing memories in their rooms.</p>
+  </div>
+</div>
+
+<main id="app" class="app" hidden>
+  <header class="masthead">
+    <div>
+      <p class="eyebrow">Spatial memory protocol · research toy</p>
+      <h1>Memory Palace</h1>
+      <p class="lede">Memories live in rooms. To recall, an agent <em>walks</em> —
+      breadth-first, door to door — and scores what it finds on the way.
+      Unrehearsed memories decay and are eventually forgotten.</p>
+    </div>
+    <div class="sim-label" role="note">
+      <strong>In-browser simulation.</strong>
+      This page re-implements the core rules in JavaScript; it is not the
+      Python library running live. Placement is by keyword overlap, score =
+      overlap_fraction × strength × 0.7<sup>distance</sup>, decay has a
+      100-tick half-life, and memories below strength 0.05 are forgotten.
+      Keyword overlap stands in for embeddings — a metaphor with measurable
+      consequences, not a claim about brains or LLMs.
+    </div>
+  </header>
+
+  <section class="controls" aria-label="Palace controls">
+    <div class="control-block">
+      <label for="query">Ask the palace</label>
+      <div class="query-row">
+        <input id="query" type="text" value="soup recipe cooking"
+               autocomplete="off" spellcheck="false"
+               aria-describedby="query-hint">
+        <button id="walk" type="button" class="primary">Walk</button>
+      </div>
+      <p id="query-hint" class="hint">Keywords only. Press <kbd>/</kbd> to jump here,
+      <kbd>Enter</kbd> to walk. The walk starts in the best-overlap room and
+      goes at most 3 doors deep.</p>
+      <div class="presets" role="group" aria-label="Example queries">
+        <button type="button" class="chip" data-query="soup recipe cooking">soup recipe cooking</button>
+        <button type="button" class="chip" data-query="star telescope moon">star telescope moon</button>
+        <button type="button" class="chip" data-query="seed rain soil plant">seed rain soil plant</button>
+        <button type="button" class="chip" data-query="repair tool wood">repair tool wood</button>
+        <button type="button" class="chip" data-query="boat harbour tide">boat harbour tide</button>
+      </div>
+    </div>
+
+    <div class="control-block">
+      <label for="decay">Advance time: <output id="tick-out" for="decay">tick 0</output></label>
+      <input id="decay" type="range" min="0" max="600" step="10" value="0"
+             aria-describedby="decay-hint">
+      <p id="decay-hint" class="hint">Drag to let time pass. Every 100 ticks,
+      strength halves. Below 0.05 a memory is forgotten and removed.
+      Time only moves forward — use Reset to start over.</p>
+      <div class="button-row">
+        <button id="rehearse" type="button" disabled>Rehearse selected memory (+0.5)</button>
+        <button id="reset" type="button">Reset palace</button>
+      </div>
+      <p id="selected" class="hint" aria-live="polite">No memory selected. Tab to a memory
+      card (or click one) to select it, then rehearse it to strengthen it.</p>
+    </div>
+
+    <div class="control-block">
+      <label for="new-memory">Place a new memory</label>
+      <div class="query-row">
+        <input id="new-memory" type="text" placeholder="e.g. grandma's bread oven trick"
+               autocomplete="off">
+        <button id="place" type="button">Place</button>
+      </div>
+      <p class="hint">Auto-placed in the room with the highest keyword overlap
+      (ties: alphabetically first). No overlap at all sends it to the attic.</p>
+    </div>
+  </section>
+
+  <p id="status" class="status" role="status" aria-live="polite">
+    The palace is ready. Choose a query and walk.
+  </p>
+
+  <div class="layout">
+    <section class="plan-wrap" aria-label="Floor plan">
+      <div id="plan" class="plan">
+        <div id="agent" class="agent" aria-hidden="true"><span>agent</span></div>
+        <!-- rooms are built by palace.js -->
+      </div>
+      <p class="hint">Floor plan: each card is a room; “Doors” lists the rooms
+      reachable in one step. The agent token walks the BFS visit order.
+      Status is always given in words, never colour alone.</p>
+    </section>
+
+    <aside class="side">
+      <section aria-labelledby="results-h">
+        <h2 id="results-h">Walk results</h2>
+        <p id="walk-meta" class="hint">No walk yet.</p>
+        <ol id="results" class="results"></ol>
+      </section>
+      <section aria-labelledby="log-h">
+        <h2 id="log-h">Palace log</h2>
+        <ul id="log" class="log"></ul>
+      </section>
+      <section aria-labelledby="rules-h">
+        <h2 id="rules-h">Rules being mirrored</h2>
+        <ul class="rules">
+          <li><strong>Placement:</strong> highest keyword overlap wins; ties go to
+          the alphabetically first room; no overlap → the attic.</li>
+          <li><strong>Walk:</strong> breadth-first from the best-overlap room,
+          at most 3 doors. Walking never changes strength.</li>
+          <li><strong>Score:</strong> overlap_fraction × strength × 0.7<sup>distance</sup>,
+          where overlap_fraction = matched query keywords ÷ query keywords.
+          Zero scores are excluded; top 5 shown.</li>
+          <li><strong>Decay:</strong> strength × 0.5<sup>ticks/100</sup>;
+          below 0.05 the memory is forgotten.</li>
+          <li><strong>Rehearse:</strong> strength + 0.5, rehearsal count + 1.</li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+
+  <footer>
+    <p>Memory Palace is a research toy: keyword overlap stands in for
+    embeddings. This demo is a self-contained in-browser simulation of the
+    core rules — no network, no tracking, nothing leaves your browser.</p>
+  </footer>
+</main>
+
+<noscript>
+  <p style="padding:2rem;font-family:system-ui">This demo needs JavaScript:
+  the palace simulation runs entirely in your browser.</p>
+</noscript>
+<script src="palace.js"></script>
+</body>
+</html>
