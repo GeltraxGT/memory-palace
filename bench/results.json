@@ -1,0 +1,32 @@
+{
+  "synthetic": true,
+  "corpus": {
+    "label": "synthetic corpus: seeded PRNG over fixed keyword pools; not sampled from real traces or text",
+    "seed": 1234,
+    "rooms": 6,
+    "memories": 240,
+    "queries": 60
+  },
+  "parameters": {
+    "top_k": 5,
+    "walk_max_steps": 1,
+    "decay_ticks": 450.0,
+    "rehearsed_every_nth_memory": 3
+  },
+  "palace": {
+    "recall_at_5": 0.9209024771524772,
+    "mean_examined": 106.66666666666667,
+    "forgetting": {
+      "recallable_fraction_after_decay": 0.2626863876863877,
+      "relevant_survival_fraction": 0.2777777777777778
+    }
+  },
+  "flatstore": {
+    "recall_at_5": 0.9209024771524772,
+    "mean_examined": 240.0,
+    "forgetting": {
+      "recallable_fraction_after_decay": 0.2626863876863877,
+      "relevant_survival_fraction": 0.2777777777777778
+    }
+  }
+}
