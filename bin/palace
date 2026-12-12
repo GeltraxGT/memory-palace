@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Memory Palace CLI: `palace demo|bench`.
+
+Exit codes: 0 success, 2 palace core unavailable (Slice A not merged yet),
+1 usage or runtime error. The demo and benchmark both need the real core;
+without it they say so and exit 2 rather than simulating anything.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from bench.benchmark import CoreUnavailable, load_palace_class  # noqa: E402
+from bench import benchmark  # noqa: E402
+
+USAGE = "usage: palace <demo|bench>"
+
+
+def demo(palace_cls) -> int:
+    """Small scripted palace: place, walk, rehearse, forget."""
+    palace = palace_cls()
+    # Chain adjacency, naming only already-added rooms: naming an unknown
+    # room auto-creates it empty and re-adding it would raise ValueError.
+    palace.add_room("kitchen", keywords={"oven", "recipe", "garlic"})
+    palace.add_room("library", keywords={"novel", "chapter", "author"},
+                    adjacent=("kitchen",))
+    palace.add_room("garden", keywords={"seedling", "soil", "tulip"},
+                    adjacent=("library",))
+
+    palace.place("garlic recipe for the oven",
+                 keywords={"garlic", "recipe", "oven"})
+    palace.place("the novel's last chapter",
+                 keywords={"novel", "chapter"})
+    palace.place("tulip seedling in fresh soil",
+                 keywords={"tulip", "seedling", "soil"})
+    palace.place("oven temperature for garlic bread",
+                 keywords={"oven", "garlic", "bread"})
+
+    print("rooms:", ", ".join(room.name for room in palace.rooms()))
+    query = frozenset({"garlic", "oven"})
+    try:
+        result = palace.walk(query, max_steps=2, top_k=5)
+    except (TypeError, AttributeError):
+        result = palace.walk("garlic oven", max_steps=2, top_k=5)
+    print("query: garlic oven")
+    print("visited:", " -> ".join(result.visited))
+    print(f"examined: {result.examined} memories")
+    for hit in result.hits:
+        print(f"  {hit.memory.id} score={hit.score:.3f} "
+              f"distance={hit.distance} room={hit.memory.room} "
+              f"text={hit.memory.text!r}")
+
+    # Rehearse the top hit, then let time pass: the rest decay away.
+    if result.hits:
+        palace.rehearse(result.hits[0].memory.id)
+        print(f"rehearsed {result.hits[0].memory.id}")
+    forgotten = palace.advance(450)
+    print(f"advanced 450 ticks; forgotten: {', '.join(forgotten) or 'none'}")
+    print("surviving:", ", ".join(m.id for m in palace.memories()) or "none")
+    return 0
+
+
+def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if len(argv) != 1 or argv[0] not in ("demo", "bench"):
+        print(USAGE, file=sys.stderr)
+        return 1
+    try:
+        palace_cls = load_palace_class()
+    except CoreUnavailable as exc:
+        print(f"palace {argv[0]}: {exc}", file=sys.stderr)
+        return 2
+    try:
+        if argv[0] == "demo":
+            return demo(palace_cls)
+        return benchmark.main(palace_cls=palace_cls)
+    except Exception as exc:
+        print(f"palace {argv[0]}: error: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
